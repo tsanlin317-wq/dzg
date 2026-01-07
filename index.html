@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pink Boutique - Stable Fix</title>
+    <style>
+        :root { --pink-bg: #fdf2f8; --pink-main: #ff85c0; --pink-dark: #d53f8c; }
+        body { font-family: sans-serif; background: var(--pink-bg); padding: 10px; font-weight: 900; margin: 0; }
+        .greeting { background: linear-gradient(135deg, #f687b3, #d53f8c); color: white; padding: 15px; border-radius: 15px; text-align: center; margin-bottom: 10px; }
+        .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+        .sum-card { padding: 12px 5px; border-radius: 12px; color: white; text-align: center; font-size: 0.75rem; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .card { background: white; padding: 15px; border-radius: 20px; margin-bottom: 15px; border: 2.5px solid #fbcfe8; }
+        input { width: 100%; padding: 12px; margin: 5px 0; border-radius: 12px; border: 2px solid #fbcfe8; box-sizing: border-box; font-weight: 900; }
+        .img-box { border: 2px dashed var(--pink-main); border-radius: 12px; padding: 10px; text-align: center; background: #fff; cursor: pointer; }
+        #previewImg { width: 80px; height: 80px; border-radius: 10px; object-fit: cover; display: none; margin: 10px auto; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 11px; table-layout: fixed; }
+        th, td { border: 1px solid #fbcfe8; padding: 8px 2px; text-align: center; background: #fff; overflow-wrap: break-word; }
+        .display-img { width: 45px; height: 45px; border-radius: 8px; object-fit: cover; }
+        .btn { padding: 10px; border: none; border-radius: 10px; color: white; font-weight: 900; cursor: pointer; width: 100%; }
+        #loading { display:none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(255,255,255,0.8); z-index: 1000; justify-content: center; align-items: center; }
+    </style>
+</head>
+<body>
+<div id="loading">⚙️ လုပ်ဆောင်နေပါသည်...</div>
+<div class="greeting">🌸 PINK BOUTIQUE - v32 🌸</div>
+<div class="summary-grid">
+    <div class="sum-card" style="background: #3182ce;">ယနေ့ရောင်းရ<br><span id="todayRev">0</span></div>
+    <div class="sum-card" style="background: #38a169;">ယနေ့မြတ်<br><span id="todayProfit">0</span></div>
+    <div class="sum-card" style="background: #5a67d8;">လချုပ်ရောင်းရ<br><span id="monthRev">0</span></div>
+    <div class="sum-card" style="background: #805ad5;">လချုပ်မြတ်<br><span id="monthProfit">0</span></div>
+</div>
+<div class="card">
+    <input type="text" id="itemName" placeholder="အထည်အမည်">
+    <div class="img-box" onclick="document.getElementById('fileIn').click()">
+        <span id="upTxt">📸 ပုံထည့်ရန်</span><img id="previewImg">
+        <input type="file" id="fileIn" accept="image/*" style="display:none" onchange="compressImg(event)">
+    </div>
+    <div style="display:flex; gap:5px;"><input type="number" id="buyP" placeholder="ဝယ်ဈေး"><input type="number" id="sellP" placeholder="ရောင်းဈေး"></div>
+    <input type="number" id="qty" placeholder="အရေအတွက်">
+    <button class="btn" style="background:var(--pink-main);" onclick="addItem()">စာရင်းသွင်းမည် ✨</button>
+</div>
+<div class="card">
+    <table id="invTable">
+        <thead><tr><th>ပုံ/အမည်</th><th>ဈေး/ကျန်</th><th>Action</th></tr></thead>
+        <tbody id="invBody"></tbody>
+    </table>
+</div>
+<script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzuivwDx1fvE3iBU-fuSDCu6mpahicLjbj5JoGG6iB-XwL3bZlhkmbe-2TQDmdxw1QtDg/exec";
+    let inventory = []; let base64Img = "";
+    function compressImg(e) {
+        const file = e.target.files[0];
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            const img = new Image();
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = 150; canvas.height = 150;
+                ctx.drawImage(img, 0, 0, 150, 150);
+                base64Img = canvas.toDataURL('image/jpeg', 0.7);
+                document.getElementById('previewImg').src = base64Img;
+                document.getElementById('previewImg').style.display = 'block';
+                document.getElementById('upTxt').style.display = 'none';
+            };
+            img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+    }
+    async function loadData() {
+        document.getElementById('loading').style.display = 'flex';
+        try {
+            const res = await fetch(SCRIPT_URL);
+            const data = await res.json();
+            inventory = data.inventory || [];
+            document.getElementById('invBody').innerHTML = inventory.map(i => `
+                <tr>
+                    <td><img src="${i.img}" class="display-img"><br>${i.name}</td>
+                    <td>${Number(i.sell).toLocaleString()}<br>ကျန်: <b>${i.qty}</b></td>
+                    <td>
+                        <button class="btn" style="background:#3182ce; margin-bottom:5px; font-size:10px;" onclick="prmpt('${i.id}',${i.qty},${i.buy},${i.sell},'sell')">ရောင်း</button>
+                        <button class="btn" style="background:#ed64a6; font-size:10px;" onclick="prmpt('${i.id}',${i.qty},${i.buy},${i.sell},'update')">ပေါင်း</button>
+                    </td>
+                </tr>
+            `).join('');
+            renderSums(data.logs || []);
+        } catch(e) { alert("ဒေတာချိတ်ဆက်မှု အဆင်မပြေပါ။ URL ကို ပြန်စစ်ပါ။"); }
+        document.getElementById('loading').style.display = 'none';
+    }
+    async function addItem() {
+        const name = document.getElementById('itemName').value;
+        const buy = Number(document.getElementById('buyP').value);
+        const sell = Number(document.getElementById('sellP').value);
+        const qty = Number(document.getElementById('qty').value);
+        if(!name || !qty) return alert("ဖြည့်ပါ");
+        let exist = inventory.find(i => i.name === name && Number(i.buy) === buy);
+        let payload = exist ? {action:"update", id:exist.id, newQty:Number(exist.qty)+qty, sellQty:0, profit:0} : {action:"add", name, buy, sell, qty, img:base64Img};
+        await send(payload);
+    }
+    async function prmpt(id, q, b, s, type) {
+        let amt = Number(prompt(type==='sell'?"ရောင်းမည့်အရေအတွက်":"ပေါင်းမည့်အရေအတွက်", "1"));
+        if(!amt) return;
+        await send({action:type, id, newQty:type==='sell'?q-amt:q+amt, sellQty:type==='sell'?amt:0, profit:type==='sell'?(s-b)*amt:0});
+    }
+    async function send(p) {
+        document.getElementById('loading').style.display = 'flex';
+        await fetch(SCRIPT_URL, {method:"POST", body:JSON.stringify(p)});
+        await loadData();
+    }
+    function renderSums(logs) {
+        let tr=0, tp=0, mr=0, mp=0; const td = new Date().toLocaleDateString();
+        logs.forEach(l => {
+            const r = Number(l.sPrice)*Number(l.qty); const p = Number(l.profit);
+            if(new Date(l.date).toLocaleDateString() === td) { tr+=r; tp+=p; }
+            mr+=r; mp+=p;
+        });
+        document.getElementById('todayRev').innerText = tr.toLocaleString();
+        document.getElementById('todayProfit').innerText = tp.toLocaleString();
+        document.getElementById('monthRev').innerText = mr.toLocaleString();
+        document.getElementById('monthProfit').innerText = mp.toLocaleString();
+    }
+    loadData();
+</script>
+</body>
+</html>
